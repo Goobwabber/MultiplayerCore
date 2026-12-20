@@ -1,93 +1,59 @@
-﻿using MultiplayerCore.Networking;
+using MultiplayerCore.Networking;
+using SiraUtil.Affinity;
 using System;
 using Zenject;
-using SiraUtil.Affinity;
-using SiraUtil.Logging;
-
+using SyncManager = MultiplayerSyncStateManager<global::NodePoseSyncState, global::NodePoseSyncState.NodePose, PoseSerializable, NodePoseSyncStateNetSerializable, NodePoseSyncStateDeltaNetSerializable>;
 
 namespace MultiplayerCore.NodePoseSyncState
 {
     internal class MpNodePoseSyncStateManager : IInitializable, IDisposable, IAffinity
     {
-		public long? DeltaUpdateFrequency { get; private set; }
-        public long? FullStateUpdateFrequency { get; private set; }
+        private readonly MpPacketSerializer _packetSerializer;
+        private readonly IMultiplayerSessionManager _session;
+        private readonly LocalSyncIntervals _intervals = new();
 
-        public bool ShouldForceUpdate { get; private set; }
-
-		private readonly MpPacketSerializer _packetSerializer;
-        private readonly SiraLog _logger;
-
-        MpNodePoseSyncStateManager(MpPacketSerializer packetSerializer, SiraLog logger)
+        MpNodePoseSyncStateManager(MpPacketSerializer packetSerializer, IMultiplayerSessionManager session)
         {
-	        _packetSerializer = packetSerializer;
-	        _logger = logger;
+            _packetSerializer = packetSerializer;
+            _session = session;
         }
-        
-        public void Initialize() => _packetSerializer.RegisterCallback<MpNodePoseSyncStatePacket>(HandleUpdateFrequencyUpdated);
-        
-        public void Dispose() => _packetSerializer.UnregisterCallback<MpNodePoseSyncStatePacket>();
 
-        private void HandleUpdateFrequencyUpdated(MpNodePoseSyncStatePacket data, IConnectedPlayer player)
+        public void Initialize()
         {
-            if (player.isConnectionOwner)
-            {
-                _logger.Debug("Updating node pose sync frequency to following values: " +
-                              $"delta: {data.deltaUpdateFrequency}ms, full: {data.fullStateUpdateFrequency}ms");
-                ShouldForceUpdate = DeltaUpdateFrequency != data.deltaUpdateFrequency ||
-                                    FullStateUpdateFrequency != data.fullStateUpdateFrequency;
-                DeltaUpdateFrequency = data.deltaUpdateFrequency;
-                FullStateUpdateFrequency = data.fullStateUpdateFrequency;
-            }
+            _packetSerializer.RegisterCallback<MpNodePoseSyncStatePacket>(HandleUpdateFrequencyUpdated);
+            _session.disconnectedEvent += _intervals.Clear;
         }
+
+        public void Dispose()
+        {
+            _session.disconnectedEvent -= _intervals.Clear;
+            _packetSerializer.UnregisterCallback<MpNodePoseSyncStatePacket>();
+        }
+
+        private void HandleUpdateFrequencyUpdated(MpNodePoseSyncStatePacket data, IConnectedPlayer player) =>
+            _intervals.Receive(player.isConnectionOwner, data.deltaUpdateFrequency, data.fullStateUpdateFrequency);
 
         [AffinityPrefix]
         [AffinityPatch(typeof(NodePoseSyncStateManager), "deltaUpdateFrequencyMs", AffinityMethodType.Getter)]
         private bool GetDeltaUpdateFrequencyMs(ref long __result)
         {
-            if (DeltaUpdateFrequency.HasValue)
-            {
-                _logger.Debug($"Returning delta update frequency: {DeltaUpdateFrequency.Value}ms");
-                __result = DeltaUpdateFrequency.Value;
-                return false;
-            }
-            return true;
+            if (!_intervals.Delta.HasValue) return true;
+            __result = _intervals.Delta.Value;
+            return false;
         }
 
         [AffinityPrefix]
         [AffinityPatch(typeof(NodePoseSyncStateManager), "fullStateUpdateFrequencyMs", AffinityMethodType.Getter)]
         private bool GetFullStateUpdateFrequencyMs(ref long __result)
         {
-            if (FullStateUpdateFrequency.HasValue)
-            {
-	            _logger.Debug($"Returning full state update frequency: {FullStateUpdateFrequency.Value}ms");
-                __result = FullStateUpdateFrequency.Value;
-                return false;
-            }
-            return true;
+            if (!_intervals.Full.HasValue) return true;
+            __result = _intervals.Full.Value;
+            return false;
         }
 
         [AffinityPrefix]
-        [AffinityPatch(typeof(MultiplayerSyncStateManager<global::NodePoseSyncState, global::NodePoseSyncState.NodePose, PoseSerializable, NodePoseSyncStateNetSerializable, NodePoseSyncStateDeltaNetSerializable>), nameof(NodePoseSyncStateManager.TryCreateLocalState))]
-        private void TryCreateLocalState(MultiplayerSyncStateManager<global::NodePoseSyncState, global::NodePoseSyncState.NodePose, PoseSerializable, NodePoseSyncStateNetSerializable, NodePoseSyncStateDeltaNetSerializable> __instance)
-        {
-	        if (ShouldForceUpdate)
-	        {
-		        _logger.Debug("Forcing new state buffer update");
-				__instance._localState = null;
-                ShouldForceUpdate = false;
-	        }
-        }
-
-        [AffinityPrefix]
-        [AffinityPatch(typeof(MultiplayerSyncStateManager<global::NodePoseSyncState, global::NodePoseSyncState.NodePose, PoseSerializable, NodePoseSyncStateNetSerializable, NodePoseSyncStateDeltaNetSerializable>), nameof(NodePoseSyncStateManager.HandlePlayerConnected))]
-        private void HandlePlayerConnected(MultiplayerSyncStateManager<global::NodePoseSyncState, global::NodePoseSyncState.NodePose, PoseSerializable, NodePoseSyncStateNetSerializable, NodePoseSyncStateDeltaNetSerializable> __instance)
-        {
-	        if (ShouldForceUpdate)
-	        {
-                _logger.Debug("Forcing new state buffer update");
-		        __instance._localState = null;
-                ShouldForceUpdate = false;
-	        }
-		}
-	}
+        [AffinityPatch(typeof(SyncManager), nameof(SyncManager.LateUpdate))]
+        private void BeforeSend(SyncManager __instance) =>
+            _intervals.Apply(__instance.localState?._stateBuffer);
+    }
 }
