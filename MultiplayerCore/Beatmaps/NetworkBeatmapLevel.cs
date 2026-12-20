@@ -64,12 +64,7 @@ namespace MultiplayerCore.Beatmaps
             var beatmap = await _beatsaver.BeatmapByHash(LevelHash, cancellationToken);
             if (beatmap == null)
                 return null!;
-            byte[]? coverBytes = await beatmap.LatestVersion.DownloadCoverImage(cancellationToken);
-            if (coverBytes == null || coverBytes.Length == 0)
-                return null!;
-            Texture2D texture = new Texture2D(2, 2);
-            texture.LoadImage(coverBytes);
-            return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0, 0), 100.0f);
+            return await BeatSaverVersion.LoadCoverAsync(beatmap, LevelHash, cancellationToken);
         }
     }
 }
