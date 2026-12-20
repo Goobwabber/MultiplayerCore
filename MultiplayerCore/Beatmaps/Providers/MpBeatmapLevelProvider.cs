@@ -13,7 +13,7 @@ namespace MultiplayerCore.Beatmaps.Providers
     {
         private readonly BeatSaver _beatsaver;
         private readonly SiraLog _logger;
-        private readonly Dictionary<string, MpBeatmap> _hashToNetworkMaps = new();
+        private readonly Dictionary<(string Hash, string Characteristic), MpBeatmap> _hashToNetworkMaps = new();
         private readonly ConcurrentDictionary<string, Task<MpBeatmap?>> _hashToBeatsaverMaps = new();
 
         internal MpBeatmapLevelProvider(
@@ -85,9 +85,10 @@ namespace MultiplayerCore.Beatmaps.Providers
 		/// <returns>An <see cref="MpBeatmap"/> with a cover from BeatSaver.</returns>
 		public MpBeatmap GetBeatmapFromPacket(MpBeatmapPacket packet)
         {
-            if (_hashToNetworkMaps.TryGetValue(packet.levelHash, out var map)) return map;
+            var key = (packet.levelHash.ToUpperInvariant(), packet.characteristicName);
+            if (_hashToNetworkMaps.TryGetValue(key, out var map)) return map;
             map = new NetworkBeatmapLevel(packet);
-            _hashToNetworkMaps.Add(packet.levelHash, map);
+            _hashToNetworkMaps.Add(key, map);
             return map;
         }
 
@@ -98,7 +99,8 @@ namespace MultiplayerCore.Beatmaps.Providers
         /// <returns>An <see cref="MpBeatmap"/> with a cover from BeatSaver.</returns>
         public MpBeatmap? TryGetBeatmapFromPacketHash(string hash)
         {
-	        if (_hashToNetworkMaps.TryGetValue(hash, out var map)) return map;
+	        foreach (var entry in _hashToNetworkMaps)
+                if (string.Equals(entry.Key.Hash, hash, System.StringComparison.OrdinalIgnoreCase)) return entry.Value;
 	        return null;
         }
 	}
