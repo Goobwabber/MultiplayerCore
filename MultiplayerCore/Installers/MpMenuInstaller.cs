@@ -14,6 +14,7 @@ namespace MultiplayerCore.Installers
             Container.BindInterfacesAndSelfTo<MpLoadingIndicator>().AsSingle();
             Container.BindInterfacesAndSelfTo<GameServerPlayerTableCellPatcher>().AsSingle();
             Container.BindInterfacesAndSelfTo<BeatmapSelectionViewPatcher>().AsSingle();
+            Container.BindInterfacesAndSelfTo<LateJoinCancellationPatcher>().AsSingle();
 
             // Inject sira stuff that didn't get injected on appinit
             Container.Inject(Container.Resolve<NetworkPlayerEntitlementChecker>());
