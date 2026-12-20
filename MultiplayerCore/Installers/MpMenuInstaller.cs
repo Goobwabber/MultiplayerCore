@@ -14,8 +14,10 @@ namespace MultiplayerCore.Installers
             Container.BindInterfacesAndSelfTo<MpRequirementsUI>().AsSingle();
             Container.BindInterfacesAndSelfTo<MpPerPlayerUI>().AsSingle();
             Container.BindInterfacesAndSelfTo<MpLoadingIndicator>().AsSingle();
+            Container.BindInterfacesTo<EntitlementContext>().AsSingle();
             Container.BindInterfacesAndSelfTo<GameServerPlayerTableCellPatcher>().AsSingle();
             Container.BindInterfacesAndSelfTo<BeatmapSelectionViewPatcher>().AsSingle();
+            Container.BindInterfacesAndSelfTo<LateJoinCancellationPatcher>().AsSingle();
 
 			if (Container.HasBinding<IGameLiftPlayerSessionProvider>())
 			{

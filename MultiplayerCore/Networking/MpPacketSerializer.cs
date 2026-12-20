@@ -21,7 +21,7 @@ namespace MultiplayerCore.Networking
         private readonly SiraLog _logger;
 
         internal MpPacketSerializer(
-            IBeatSaberMultiplayerSessionManager sessionManager, 
+            IBeatSaberMultiplayerSessionManager sessionManager,
             SiraLog logger)
         {
             _sessionManager = (sessionManager as BeatSaberMultiplayerSessionManager)!;

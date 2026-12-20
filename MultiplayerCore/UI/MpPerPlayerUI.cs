@@ -45,7 +45,7 @@ namespace MultiplayerCore.UI
 		public MpPerPlayerUI(
 			GameServerLobbyFlowCoordinator gameServerLobbyFlowCoordinator, 
 			BeatmapLevelsModel beatmapLevelsModel, 
-			IBeatSaberMultiplayerSessionManager sessionManager, 
+			IBeatSaberMultiplayerSessionManager sessionManager,
 			MpBeatmapLevelProvider beatmapLevelProvider, 
 			MpPacketSerializer packetSerializer,
 			MpStatusRepository statusRepository,
@@ -252,32 +252,19 @@ namespace MultiplayerCore.UI
 				_logger.Debug($"Level is custom, trying to get beatmap for hash {levelHash}");
 				_beatmapLevelProvider.GetBeatmap(levelHash).ContinueWith(levelTask =>
 				{
-					if (levelTask.IsCompleted && !levelTask.IsFaulted && levelTask.Result != null)
+					if (!_currentBeatmapKey.Equals(beatmapKey)) return;
+					var characteristic = beatmapKey.characteristic.SerializedName();
+					if (levelTask.IsCompletedSuccessfully && levelTask.Result != null &&
+						levelTask.Result.Requirements.TryGetValue(characteristic, out var difficulties) && difficulties.Count > 0)
 					{
-						var level = levelTask.Result;
-						_logger.Debug($"Got level {level.LevelHash}, {level.Requirements}, {level.Requirements[beatmapKey.characteristic.SerializedName()]}");
-						// Hacky we use requirements to get the available difficulties
-						if (level.Requirements[beatmapKey.characteristic.SerializedName()].Count > 0)
-							UpdateDifficultyList(level.Requirements[beatmapKey.characteristic.SerializedName()].Keys
-								.ToList());
-						else
-						{
-							_logger.Debug(
-								$"Level {levelHash} has empty requirements, this should not happen, falling back to packet");
-							//level = _beatmapLevelProvider.TryGetBeatmapFromPacketHash(levelHash);
-							var packet = _playersDataModel.FindLevelPacket(levelHash);
-							level = packet != null ? _beatmapLevelProvider.GetBeatmapFromPacket(packet) : null;
-							if (level != null && level.Requirements[beatmapKey.characteristic.SerializedName()].Count > 0)
-								UpdateDifficultyList(level.Requirements[beatmapKey.characteristic.SerializedName()].Keys
-									.ToList());
-							else
-							{
-								_logger.Debug($"Level packet {levelHash} also has empty requirements, this should not happen...");
-								UpdateDifficultyList(new [] {beatmapKey.difficulty});
-							}
-						}
+						UpdateDifficultyList(difficulties.Keys.ToList());
+						return;
 					}
-					else _logger.Error($"Failed to get level for hash {levelHash}");
+					var packet = _playersDataModel.FindLevelPacket(levelHash, characteristic);
+					if (packet != null && packet.requirements.Count > 0)
+						UpdateDifficultyList(packet.requirements.Keys.ToList());
+					else
+						UpdateDifficultyList(new[] { beatmapKey.difficulty });
 				});
 			}
 			else

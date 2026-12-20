@@ -134,10 +134,10 @@ namespace MultiplayerCore.UI
             if (_playersDataModel is MpPlayersDataModel mpPlayersDataModel)
             {
                 var levelHash = Utilities.HashForLevelID(levelId);
-                var packet = mpPlayersDataModel.FindLevelPacket(levelHash);
+                var packet = levelHash == null ? null : mpPlayersDataModel.FindLevelPacket(levelHash, key.characteristic.SerializedName());
                 if (packet != null) // we have a packet to set info from
                 {
-                    SetRequirementsFromPacket(packet);
+                    SetRequirementsFromPacket(packet, key.difficulty);
                     return;
                 }
             }
@@ -212,11 +212,10 @@ namespace MultiplayerCore.UI
             UpdateData();
         }
 
-        private void SetRequirementsFromPacket(MpBeatmapPacket packet)
+        private void SetRequirementsFromPacket(MpBeatmapPacket packet, BeatmapDifficulty diff)
         {
             ClearCells(_levelInfoCells);
 
-            var diff = packet.difficulty;
             if (packet.requirements.ContainsKey(diff))
             {
 				foreach (var req in packet.requirements[diff])

@@ -36,13 +36,10 @@ namespace MultiplayerCore.Beatmaps
             var bm = await GetBeatsaverBeatmap();
             if (bm == null) return null!;
 
-            byte[]? coverBytes = await bm.LatestVersion.DownloadCoverImage();
-            if (coverBytes == null || coverBytes.Length == 0) return null!;
-
-            Texture2D texture = new Texture2D(2, 2);
-            texture.LoadImage(coverBytes);
-            CoverImagesprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0, 0), 100.0f);
-            return CoverImagesprite;
+            var sprite = await BeatSaverVersion.LoadCoverAsync(bm, LevelHash, CancellationToken.None);
+            if (sprite == null) return null!;
+            CoverImagesprite = sprite;
+            return sprite;
         }
 
         public void UnloadCoverSprite()
