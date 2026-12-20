@@ -72,12 +72,7 @@ namespace MultiplayerCore.Patches.OverridePatches
 			bool loadJustFinished = __state == MultiplayerBeatmapLoaderState.LoadingBeatmap && instance._loaderState == MultiplayerBeatmapLoaderState.WaitingForCountdown;
 			if (!loadJustFinished) return;
 
-			// Loader main: pending load
-			var levelId = instance._gameplaySetupData.beatmapKey.levelId;
-			instance._rpcManager.SetIsEntitledToLevel(levelId, EntitlementsStatus.Ok);
-			instance._logger.Debug($"Loaded level: {levelId}");
-
-			instance.UnloadLevelIfRequirementsNotMet();
+			instance.ReportLoadedChart();
 		}
 	}
 }
