@@ -59,7 +59,7 @@ namespace MultiplayerCore.Patchers
 
 				if (level == null && _mpPlayersDataModel != null && !string.IsNullOrEmpty(levelHash)) // we didn't have the level, but we can attempt to get the packet
 				{
-					var packet = _mpPlayersDataModel.FindLevelPacket(levelHash!);
+					var packet = _mpPlayersDataModel.FindLevelPacket(levelHash!, key.beatmapCharacteristic.serializedName);
 					instance._suggestedLevelText.text = packet?.songName;
 
 					Task<MpBeatmap?>? mpLevelTask = null;

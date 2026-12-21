@@ -35,7 +35,7 @@ namespace MultiplayerCore.Patchers
             var levelHash = Utilities.HashForLevelID(beatmapKey.levelId);
             if (string.IsNullOrWhiteSpace(levelHash)) return true;
 
-            var packet = _mpPlayersDataModel.FindLevelPacket(levelHash!);
+            var packet = _mpPlayersDataModel.FindLevelPacket(levelHash!, beatmapKey.beatmapCharacteristic.serializedName);
 
             __instance.StartCoroutine(SetBeatmapCoroutine(__instance, beatmapKey, levelHash!, packet));
 			return false;
@@ -52,7 +52,7 @@ namespace MultiplayerCore.Patchers
             var levelHash = Utilities.HashForLevelID(beatmapKey.levelId);
             if (string.IsNullOrWhiteSpace(levelHash)) return true;
 
-            var packet = _mpPlayersDataModel.FindLevelPacket(levelHash!);
+            var packet = _mpPlayersDataModel.FindLevelPacket(levelHash!, beatmapKey.beatmapCharacteristic.serializedName);
 
             __instance.StartCoroutine(SetBeatmapCoroutine(__instance, beatmapKey, levelHash!, packet));
 			return false;
