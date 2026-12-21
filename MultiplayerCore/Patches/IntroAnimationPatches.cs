@@ -13,6 +13,7 @@ namespace MultiplayerCore.Patches
     [HarmonyPatch]
     internal class IntroAnimationPatches
     {
+        private const int RemotesPerTimeline = 4;
         private static PlayableDirector? _originalDirector;
         private static int _iteration = 0;
 
@@ -56,11 +57,31 @@ namespace MultiplayerCore.Patches
         {
             _iteration++;
             ____introPlayableDirector = _originalDirector!;
-            IEnumerable<IConnectedPlayer> players = ____multiplayerPlayersManager.allActiveAtGameStartPlayers.Where(p => !p.isMe);
-            if (_iteration < ((players.Count() + 3) / 4))
+            IEnumerable<IBeatSaberConnectedPlayer> players = ____multiplayerPlayersManager.allActiveAtGameStartPlayers.Where(p => !p.isMe);
+            if (_iteration < ((players.Count() + RemotesPerTimeline - 1) / RemotesPerTimeline))
                 __instance.PlayIntroAnimation(maxDesiredIntroAnimationDuration, onCompleted);
             else
                 _iteration = 0; // Reset
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(MultiplayerIntroAnimationController), nameof(MultiplayerIntroAnimationController.TransitionToAfterIntroAnimationState))]
+        private static void FinishSkippedIntro(MultiplayerPlayersManager ____multiplayerPlayersManager)
+        {
+            // Skipping the intro evaluates only the first timeline. The remaining avatars
+            // are still at the zero scale set by their individual intro directors.
+            var players = ____multiplayerPlayersManager.allActiveAtGameStartPlayers;
+            foreach (var player in players.Where(p => !p.isMe).Skip(RemotesPerTimeline))
+            {
+                if (!____multiplayerPlayersManager.TryGetConnectedPlayerController(player.userId, out var facade)
+                    || facade == null || facade.introAnimator == null)
+                    continue;
+
+                var director = facade.introAnimator._introPlayableDirector;
+                if (director == null) continue;
+                director.time = director.duration;
+                director.Evaluate();
+            }
         }
 
         private static readonly MethodInfo _getActivePlayersMethod = AccessTools.PropertyGetter(typeof(MultiplayerPlayersManager), nameof(MultiplayerPlayersManager.allActiveAtGameStartPlayers));
@@ -74,18 +95,18 @@ namespace MultiplayerCore.Patches
             {
                 if (codes[i].Calls(_getActivePlayersMethod))
                 {
-                    codes[i] = new CodeInstruction(OpCodes.Callvirt, SymbolExtensions.GetMethodInfo(() => GetActivePlayersAttacher(null!)));
+                    codes[i] = new CodeInstruction(codes[i]) { opcode = OpCodes.Call, operand = SymbolExtensions.GetMethodInfo(() => GetActivePlayersAttacher(null!)) };
                 }
             }
             return codes.AsEnumerable();
         }
 
-        private static IReadOnlyList<IConnectedPlayer> GetActivePlayersAttacher(MultiplayerPlayersManager contract)
+        private static IReadOnlyList<IBeatSaberConnectedPlayer> GetActivePlayersAttacher(MultiplayerPlayersManager contract)
         {
-            IEnumerable<IConnectedPlayer> players = contract.allActiveAtGameStartPlayers.Where(p => !p.isMe);
-            players = players.Skip(_iteration * 4).Take(4);
+            IEnumerable<IBeatSaberConnectedPlayer> players = contract.allActiveAtGameStartPlayers.Where(p => !p.isMe);
+            players = players.Skip(_iteration * RemotesPerTimeline).Take(RemotesPerTimeline);
             if (_iteration == 0 && contract.allActiveAtGameStartPlayers.Any(p => p.isMe))
-                players.Append(contract.allActiveAtGameStartPlayers.First(p => p.isMe));
+                players = players.Append(contract.allActiveAtGameStartPlayers.First(p => p.isMe));
             return players.ToList();
         }
     }

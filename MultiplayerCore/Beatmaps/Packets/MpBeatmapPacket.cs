@@ -35,10 +35,13 @@ namespace MultiplayerCore.Beatmaps.Packets
             levelAuthorName = beatmap.LevelAuthorName;
             beatsPerMinute = beatmap.BeatsPerMinute;
             songDuration = beatmap.SongDuration;
-            characteristicName = beatmapKey.beatmapCharacteristic.serializedName;
+            characteristicName = beatmapKey.characteristic.SerializedName();
             difficulty = beatmapKey.difficulty;
             if (beatmap.Requirements.TryGetValue(characteristicName, out var requirementSet))
                 requirements = requirementSet;
+            if (beatmap.DifficultyColors.TryGetValue(characteristicName, out var colors))
+                foreach (var entry in colors)
+                    if (entry.Value.AnyAreNotNull) mapColors[entry.Key] = entry.Value;
             contributors = beatmap.Contributors!;
         }
 

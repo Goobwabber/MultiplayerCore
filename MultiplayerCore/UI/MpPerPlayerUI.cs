@@ -27,7 +27,7 @@ namespace MultiplayerCore.UI
 		public static string PerPlayerTogglesResourcePath => "MultiplayerCore.UI.MpPerPlayerToggles.bsml";
 		private readonly GameServerLobbyFlowCoordinator _gameServerLobbyFlowCoordinator;
 		private readonly LobbySetupViewController _lobbyViewController;
-		private readonly IMultiplayerSessionManager _multiplayerSessionManager;
+		private readonly IBeatSaberMultiplayerSessionManager _multiplayerSessionManager;
 		private readonly ILobbyGameStateController _gameStateController;
 		private readonly BeatmapLevelsModel _beatmapLevelsModel;
 		private readonly MpPacketSerializer _packetSerializer;
@@ -46,7 +46,7 @@ namespace MultiplayerCore.UI
 		public MpPerPlayerUI(
 			GameServerLobbyFlowCoordinator gameServerLobbyFlowCoordinator, 
 			BeatmapLevelsModel beatmapLevelsModel, 
-			IMultiplayerSessionManager sessionManager, 
+			IBeatSaberMultiplayerSessionManager sessionManager,
 			MpBeatmapLevelProvider beatmapLevelProvider, 
 			MpPacketSerializer packetSerializer,
 			MpStatusRepository statusRepository,
@@ -251,39 +251,26 @@ namespace MultiplayerCore.UI
 				_logger.Debug($"Level is custom, trying to get beatmap for hash {levelHash}");
 				_beatmapLevelProvider.GetBeatmap(levelHash).ContinueWith(levelTask =>
 				{
-					if (levelTask.IsCompleted && !levelTask.IsFaulted && levelTask.Result != null)
+					if (!_currentBeatmapKey.Equals(beatmapKey)) return;
+					var characteristic = beatmapKey.characteristic.SerializedName();
+					if (levelTask.IsCompletedSuccessfully && levelTask.Result != null &&
+						levelTask.Result.Requirements.TryGetValue(characteristic, out var difficulties) && difficulties.Count > 0)
 					{
-						var level = levelTask.Result;
-						_logger.Debug($"Got level {level.LevelHash}, {level.Requirements}, {level.Requirements[beatmapKey.beatmapCharacteristic.serializedName]}");
-						// Hacky we use requirements to get the available difficulties
-						if (level.Requirements[beatmapKey.beatmapCharacteristic.serializedName].Count > 0)
-							UpdateDifficultyList(level.Requirements[beatmapKey.beatmapCharacteristic.serializedName].Keys
-								.ToList());
-						else
-						{
-							_logger.Debug(
-								$"Level {levelHash} has empty requirements, this should not happen, falling back to packet");
-							//level = _beatmapLevelProvider.TryGetBeatmapFromPacketHash(levelHash);
-							var packet = _playersDataModel.FindLevelPacket(levelHash);
-							level = packet != null ? _beatmapLevelProvider.GetBeatmapFromPacket(packet) : null;
-							if (level != null && level.Requirements[beatmapKey.beatmapCharacteristic.serializedName].Count > 0)
-								UpdateDifficultyList(level.Requirements[beatmapKey.beatmapCharacteristic.serializedName].Keys
-									.ToList());
-							else
-							{
-								_logger.Debug($"Level packet {levelHash} also has empty requirements, this should not happen...");
-								UpdateDifficultyList(new [] {beatmapKey.difficulty});
-							}
-						}
+						UpdateDifficultyList(difficulties.Keys.ToList());
+						return;
 					}
-					else _logger.Error($"Failed to get level for hash {levelHash}");
+					var packet = _playersDataModel.FindLevelPacket(levelHash, characteristic);
+					if (packet != null && packet.requirements.Count > 0)
+						UpdateDifficultyList(packet.requirements.Keys.ToList());
+					else
+						UpdateDifficultyList(new[] { beatmapKey.difficulty });
 				});
 			}
 			else
 			{
 				_logger.Debug($"LevelId not custom: {beatmapKey.levelId}, getting difficulties from basegame");
 				var diffList = _beatmapLevelsModel.GetBeatmapLevel(beatmapKey.levelId)
-					?.GetDifficulties(beatmapKey.beatmapCharacteristic).ToList();
+					?.GetDifficulties(beatmapKey.gameplayType, beatmapKey.characteristic).ToList();
 				if (diffList != null) UpdateDifficultyList(diffList);
 			}
 
@@ -407,7 +394,7 @@ namespace MultiplayerCore.UI
 		private void LocalSelectedBeatmap(LevelSelectionFlowCoordinator.State state)
 		{
 			_currentBeatmapKey = state.beatmapKey;
-			UpdateDifficultyList(state.beatmapLevel.GetDifficulties(state.beatmapKey.beatmapCharacteristic).ToList());
+			UpdateDifficultyList(state.beatmapLevel.GetDifficulties(state.beatmapKey.gameplayType, state.beatmapKey.characteristic).ToList());
 		}
 
 		private void ClearLocalSelectedBeatmap()
@@ -474,8 +461,8 @@ namespace MultiplayerCore.UI
 			_logger.Debug($"Selected difficulty at {index} - {diff}");
 			if (Enum.TryParse(diff.Replace("Expert+", "ExpertPlus"), out BeatmapDifficulty difficulty))
 			{
-				_currentBeatmapKey = new BeatmapKey(_currentBeatmapKey.levelId,
-					_currentBeatmapKey.beatmapCharacteristic, difficulty);
+				_currentBeatmapKey = new BeatmapKey(_currentBeatmapKey.levelId, _currentBeatmapKey.gameplayType,
+					_currentBeatmapKey.characteristic, difficulty);
 				_gameServerLobbyFlowCoordinator._lobbyPlayersDataModel.SetLocalPlayerBeatmapLevel(_currentBeatmapKey);
 			}
 		}

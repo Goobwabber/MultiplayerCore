@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using JetBrains.Annotations;
@@ -80,10 +79,10 @@ namespace MultiplayerCore.Objects
             _logger.Debug($"'{player.userId}' selected song '{packet.levelHash}'.");
             
             var beatmap = _beatmapLevelProvider.GetBeatmapFromPacket(packet);
-            var characteristic = _beatmapCharacteristicCollection.GetBeatmapCharacteristicBySerializedName(packet.characteristicName);
+            if (!BeatmapCharacteristicExtensions.BeatmapCharacteristicFromSerializedName(packet.characteristicName, out var characteristic)) return;
 
             PutPlayerPacket(player.userId, packet);
-            base.SetPlayerBeatmapLevel(player.userId, new BeatmapKey(beatmap.LevelID, characteristic, packet.difficulty));
+            base.SetPlayerBeatmapLevel(player.userId, new BeatmapKey(beatmap.LevelID, GameplayType.BeatSaber, characteristic, packet.difficulty));
         }
 
         private new void HandleMenuRpcManagerGetRecommendedBeatmap(string userId)
@@ -101,7 +100,7 @@ namespace MultiplayerCore.Objects
             // RPC: Another player has recommended a beatmap (base game)
 
             var levelHash = Utilities.HashForLevelID(beatmapKeySerializable.levelID);
-			if (!string.IsNullOrEmpty(levelHash) && _beatmapLevelProvider.TryGetBeatmapFromPacketHash(levelHash!) != null) // If we have no packet run basegame behaviour
+			if (!string.IsNullOrEmpty(levelHash) && FindLevelPacket(levelHash!, beatmapKeySerializable.beatmapCharacteristicSerializedName) != null) // If we have no packet run basegame behaviour
                 return;
             
             base.HandleMenuRpcManagerRecommendBeatmap(userId, beatmapKeySerializable);
@@ -115,12 +114,31 @@ namespace MultiplayerCore.Objects
             var levelHash = Utilities.HashForLevelID(levelId);
             if (levelHash == null)
             {
+                _lastPlayerBeatmapPackets.Remove(localUserId);
                 _logger.Debug("Not a custom level, returning...");
                 return;
             }
             
             var levelData = _beatmapLevelProvider.GetBeatmapFromLocalBeatmaps(levelHash);
-            var packet = (levelData != null) ? new MpBeatmapPacket(levelData, beatmapKey) : FindLevelPacket(levelHash);
+            MpBeatmapPacket? packet;
+            if (levelData != null)
+            {
+                _lastPlayerBeatmapPackets.Remove(localUserId);
+                packet = new MpBeatmapPacket(levelData, beatmapKey);
+            }
+            else
+            {
+                // Preserve our accepted chart when the recommending player moves on.
+                // Rebuild only when the stored packet describes a different key.
+                var characteristic = beatmapKey.characteristic.SerializedName();
+                packet = GetPlayerPacket(localUserId);
+                if (packet == null || !string.Equals(packet.levelHash, levelHash, StringComparison.OrdinalIgnoreCase)
+                    || packet.characteristicName != characteristic)
+                    packet = FindLevelPacket(levelHash, characteristic);
+                if (packet != null && packet.difficulty != beatmapKey.difficulty)
+                    packet = new MpBeatmapPacket(new NetworkBeatmapLevel(packet), beatmapKey);
+                if (packet != null) PutPlayerPacket(localUserId, packet);
+            }
             if (packet == null)
             {
                 _logger.Warn($"Could not get level data for beatmap '{levelHash}', returning!");
@@ -147,8 +165,13 @@ namespace MultiplayerCore.Objects
         }
 
         public MpBeatmapPacket? FindLevelPacket(string levelHash)
+            => FindLevelPacket(levelHash, null);
+
+        internal MpBeatmapPacket? FindLevelPacket(string levelHash, string? characteristic)
         {
-            var packet = _lastPlayerBeatmapPackets.Values.FirstOrDefault(packet => packet.levelHash == levelHash);
+            var packet = _lastPlayerBeatmapPackets.Values.FirstOrDefault(p =>
+                string.Equals(p.levelHash, levelHash, StringComparison.OrdinalIgnoreCase) &&
+                (characteristic == null || p.characteristicName == characteristic));
             _logger.Debug($"Found packet: {packet?.levelHash ?? "NULL"}");
             return packet;
         }

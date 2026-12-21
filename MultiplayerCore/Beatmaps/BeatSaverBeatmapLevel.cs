@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BeatSaverSharp.Models;
@@ -30,10 +29,11 @@ namespace MultiplayerCore.Beatmaps
             get
             {
                 Dictionary<string, Dictionary<BeatmapDifficulty, string[]>> reqs = new();
-                var difficulties = _beatmap.LatestVersion.Difficulties;
-                foreach (var difficulty in difficulties)
+                var version = BeatSaverVersion.FindExact(_beatmap, LevelHash);
+                if (version is null) return reqs;
+                foreach (var difficulty in version.Difficulties)
                 {
-                    var characteristic = difficulty.Characteristic.ToString();
+                    var characteristic = difficulty.Characteristic.ToString().TrimStart('_');
                     var difficultyKey = difficulty.Difficulty switch
                     {
                         BeatSaverBeatmapDifficulty.Easy => BeatmapDifficulty.Easy,
@@ -45,14 +45,12 @@ namespace MultiplayerCore.Beatmaps
                     };
                     if (!reqs.ContainsKey(characteristic))
                         reqs.Add(characteristic, new());
-                    string[] diffReqs = new string[0];
-                    //if (difficulty.Chroma)
-                    //    diffReqs.Append("Chroma");
+                    var diffReqs = new List<string>(2);
                     if (difficulty.NoodleExtensions)
-                        diffReqs.Append("Noodle Extensions");
+                        diffReqs.Add("Noodle Extensions");
                     if (difficulty.MappingExtensions)
-                        diffReqs.Append("Mapping Extensions");
-                    reqs[characteristic][difficultyKey] = diffReqs;
+                        diffReqs.Add("Mapping Extensions");
+                    reqs[characteristic][difficultyKey] = diffReqs.ToArray();
                 }
                 return reqs;
             }
@@ -73,14 +71,7 @@ namespace MultiplayerCore.Beatmaps
             _beatmap = beatmap;
         }
 
-        public override async Task<Sprite> TryGetCoverSpriteAsync(CancellationToken cancellationToken) 
-        {
-            byte[]? coverBytes = await _beatmap.LatestVersion.DownloadCoverImage(cancellationToken);
-            if (coverBytes == null || coverBytes.Length == 0)
-                return null!;
-            Texture2D texture = new Texture2D(2, 2);
-            texture.LoadImage(coverBytes);
-            return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0, 0), 100.0f);
-        }
+        public override Task<Sprite> TryGetCoverSpriteAsync(CancellationToken cancellationToken)
+            => BeatSaverVersion.LoadCoverAsync(_beatmap, LevelHash, cancellationToken);
     }
 }
