@@ -39,6 +39,7 @@ namespace MultiplayerCore.UI
 		private List<string>? _allowedDiffs;
 		private CanvasGroup? _difficultyCanvasGroup;
 		private MpStatusData? _currentStatusData;
+		private bool _applyingToggleState;
 
 		private readonly SiraLog _logger;
 
@@ -165,9 +166,7 @@ namespace MultiplayerCore.UI
 
 				if (addedToHierarchy)
 				{
-					// Reset our buttons
-					ppdt!.Value = false;
-					ppmt!.Value = false;
+					ApplyToggleState(false, false);
 
 					// Request Updated state
 					_multiplayerSessionManager.Send(new GetMpPerPlayerPacket());
@@ -315,8 +314,7 @@ namespace MultiplayerCore.UI
 			if ((packet.PPDEnabled != PerPlayerDifficulty || packet.PPMEnabled != PerPlayerModifiers) && 
 			    ppdt != null && ppmt != null && player.isConnectionOwner)
 			{
-				ppdt.Value = packet.PPDEnabled;
-				ppmt.Value = packet.PPMEnabled;
+				ApplyToggleState(packet.PPDEnabled, packet.PPMEnabled);
 			}
 			else if (!player.isConnectionOwner)
 			{
@@ -408,12 +406,29 @@ namespace MultiplayerCore.UI
 		#endregion
 		#region UIValues
 
+		// BSML applies changed toggle values through the bound setters synchronously.
+		private void ApplyToggleState(bool difficulty, bool modifiers)
+		{
+			bool previous = _applyingToggleState;
+			_applyingToggleState = true;
+			try
+			{
+				ppdt!.Value = difficulty;
+				ppmt!.Value = modifiers;
+			}
+			finally
+			{
+				_applyingToggleState = previous;
+			}
+		}
+
 		[UIValue("PerPlayerDifficulty")]
 		public bool PerPlayerDifficulty
 		{
 			get => ppdt!.Value;
 			set
 			{
+				if (_applyingToggleState) return;
 				ppdt!.Value = value;
 				_multiplayerSessionManager.Send(new MpPerPlayerPacket
 				{
@@ -429,6 +444,7 @@ namespace MultiplayerCore.UI
 			get => ppmt!.Value;
 			set
 			{
+				if (_applyingToggleState) return;
 				ppmt!.Value = value;
 				_multiplayerSessionManager.Send(new MpPerPlayerPacket
 				{
