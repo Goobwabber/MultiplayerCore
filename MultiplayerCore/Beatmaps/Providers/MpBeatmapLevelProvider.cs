@@ -13,7 +13,7 @@ namespace MultiplayerCore.Beatmaps.Providers
     {
         private readonly BeatSaver _beatsaver;
         private readonly SiraLog _logger;
-        private readonly Dictionary<(string Hash, string Characteristic), MpBeatmap> _hashToNetworkMaps = new();
+        private readonly Dictionary<(string Hash, string Characteristic), NetworkBeatmapLevel> _hashToNetworkMaps = new();
         private readonly ConcurrentDictionary<string, Task<MpBeatmap?>> _hashToBeatsaverMaps = new();
 
         internal MpBeatmapLevelProvider(
@@ -86,7 +86,11 @@ namespace MultiplayerCore.Beatmaps.Providers
 		public MpBeatmap GetBeatmapFromPacket(MpBeatmapPacket packet)
         {
             var key = (packet.levelHash.ToUpperInvariant(), packet.characteristicName);
-            if (_hashToNetworkMaps.TryGetValue(key, out var map)) return map;
+            if (_hashToNetworkMaps.TryGetValue(key, out var map))
+            {
+                map.MergeMetadata(packet);
+                return map;
+            }
             map = new NetworkBeatmapLevel(packet);
             _hashToNetworkMaps.Add(key, map);
             return map;
