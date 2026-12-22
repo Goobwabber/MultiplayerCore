@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -53,44 +54,25 @@ namespace MultiplayerCore.Objects
                 _getBeatmapLevelResultTask = DownloadBeatmapLevelAsync(levelId, _getBeatmapCancellationTokenSource.Token);
         }
 
-        internal void UnloadLevelIfRequirementsNotMet()
+        internal void ReportLoadedChart()
         {
-            // Extra: load finished, check if there are extra requirements in place
-            // If we fail requirements, unload the level
-            
-            var beatmapKey = _gameplaySetupData.beatmapKey;
-            var levelId = beatmapKey.levelId;
-            
-            var levelHash = Utilities.HashForLevelID(levelId);
-            if (levelHash == null)
-                return;
-            
-            var SongData = SongCore.Collections.GetCustomLevelSongData(levelId);
-            if (SongData == null)
-                return;
+            var key = _gameplaySetupData.beatmapKey;
+            var required = _beatmapLevelData == null ? null :
+                SongCore.Collections.GetCustomLevelSongDifficultyData(key)?.additionalDifficultyData?._requirements;
+            ReportLoadStatus(_rpcManager, key, ref _beatmapLevelData, required, SongCore.Collections.capabilities);
+            if (_beatmapLevelData == null)
+                _logger.Warn($"Cannot play {key.levelId} ({key.beatmapCharacteristic.serializedName}, {key.difficulty})");
+        }
 
-            var difficulty = _gameplaySetupData.beatmapKey.difficulty;
-            var characteristicName = _gameplaySetupData.beatmapKey.beatmapCharacteristic.serializedName;
-
-            var difficultyData = SongData._difficulties.FirstOrDefault(x =>
-                x._difficulty == difficulty && x._beatmapCharacteristicName == characteristicName);
-            if (difficultyData == null)
-                return;
-
-            var requirementsMet = true;
-            foreach (var requirement in difficultyData.additionalDifficultyData._requirements)
-            {
-                if (SongCore.Collections.capabilities.Contains(requirement))
-                    continue;
-                _logger.Warn($"Level requirements not met: {requirement}");
-                requirementsMet = false;
-            }
-
-            if (requirementsMet)
-                return;
-            
-            _logger.Warn($"Level will be unloaded due to unmet requirements");
-            _beatmapLevelData = null!;
+        private static void ReportLoadStatus(IMenuRpcManager rpc, BeatmapKey key, ref IBeatmapLevelData? data,
+            string[]? required, IEnumerable<string> capabilities)
+        {
+            // WaitingForCountdown is reached on both success and failure.
+            bool playable = data != null && data.ContainsBeatmapData(in key) &&
+                (required == null || required.All(r => string.IsNullOrEmpty(r) || capabilities.Contains(r)));
+            if (!playable)
+                data = null;
+            rpc.SetIsEntitledToLevel(key.levelId, playable ? EntitlementsStatus.Ok : EntitlementsStatus.NotOwned);
         }
 
         public void Report(double value)
@@ -104,12 +86,7 @@ namespace MultiplayerCore.Objects
             // Download from BeatSaver
             var success = await _levelDownloader.TryDownloadLevel(levelId, cancellationToken, this);
             if (!success)
-            {
-                // If the download fails we go into spectator
-                _rpcManager.SetIsEntitledToLevel(levelId, EntitlementsStatus.NotOwned);
-                _beatmapLevelData = null;
                 return LoadBeatmapLevelDataResult.Error;
-            }
 
             // Reload custom level set
             _logger.Debug("Reloading custom level collection...");
