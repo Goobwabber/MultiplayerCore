@@ -39,6 +39,9 @@ namespace MultiplayerCore.Beatmaps.Packets
             difficulty = beatmapKey.difficulty;
             if (beatmap.Requirements.TryGetValue(characteristicName, out var requirementSet))
                 requirements = requirementSet;
+            if (beatmap.DifficultyColors.TryGetValue(characteristicName, out var colors))
+                foreach (var entry in colors)
+                    if (entry.Value.AnyAreNotNull) mapColors[entry.Key] = entry.Value;
             contributors = beatmap.Contributors!;
         }
 
