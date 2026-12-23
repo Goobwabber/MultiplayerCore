@@ -25,13 +25,15 @@ namespace MultiplayerCore.Beatmaps
         public override float SongDuration => _packet.songDuration;
 
         public override Dictionary<string, Dictionary<BeatmapDifficulty, string[]>> Requirements =>
-            new() { { _packet.characteristicName, _packet.requirements } };
+            new() { { _packet.characteristicName, _requirements } };
 
         public override Dictionary<string, Dictionary<BeatmapDifficulty, DifficultyColors>> DifficultyColors =>
-            new() { { _packet.characteristicName, _packet.mapColors } };
+            new() { { _packet.characteristicName, _colors } };
 
         public override Contributor[] Contributors => _packet.contributors;
 
+        private readonly Dictionary<BeatmapDifficulty, string[]> _requirements = new();
+        private readonly Dictionary<BeatmapDifficulty, DifficultyColors> _colors = new();
         private readonly MpBeatmapPacket _packet;
         private readonly BeatSaver? _beatsaver;
 
@@ -39,13 +41,32 @@ namespace MultiplayerCore.Beatmaps
         {
             LevelHash = packet.levelHash;
             _packet = packet;
+            MergeMetadata(packet);
         }
 
-        public NetworkBeatmapLevel(MpBeatmapPacket packet, BeatSaver beatsaver)
+        public NetworkBeatmapLevel(MpBeatmapPacket packet, BeatSaver beatsaver) : this(packet)
         {
-            LevelHash = packet.levelHash;
-            _packet = packet;
             _beatsaver = beatsaver;
+        }
+
+        internal void MergeMetadata(MpBeatmapPacket packet)
+        {
+            // A player without the song can supply only the selected difficulty.
+            // Keep the merged preview separate from each player's recommendation.
+            foreach (var entry in packet.requirements)
+                if (!_requirements.TryGetValue(entry.Key, out var known) || known.Length == 0)
+                    _requirements[entry.Key] = entry.Value;
+
+            foreach (var entry in packet.mapColors)
+            {
+                var incoming = entry.Value;
+                _colors.TryGetValue(entry.Key, out var known);
+                _colors[entry.Key] = new DifficultyColors(
+                    incoming.ColorLeft ?? known?.ColorLeft, incoming.ColorRight ?? known?.ColorRight,
+                    incoming.EnvColorLeft ?? known?.EnvColorLeft, incoming.EnvColorRight ?? known?.EnvColorRight,
+                    incoming.EnvColorLeftBoost ?? known?.EnvColorLeftBoost, incoming.EnvColorRightBoost ?? known?.EnvColorRightBoost,
+                    incoming.ObstacleColor ?? known?.ObstacleColor);
+            }
         }
 
         private Task<Sprite>? _coverImageTask;
