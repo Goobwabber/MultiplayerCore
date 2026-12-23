@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using BGLib.Polyglot;
 using HarmonyLib;
@@ -52,9 +53,10 @@ namespace MultiplayerCore.Patches
 				__instance.StopListeningToGameStart(); // Ensure we stop listening for the start event while we run our start task
 				levelTask.ContinueWith(beatmapTask =>
 				{
-					if (__instance.countdownStarted) return;  // Another countdown has started, don't start the level
+					if (__instance == null || __instance.countdownStarted) return;  // Another countdown has started, don't start the level
 
-					BeatmapLevel? beatmapLevel = beatmapTask.Result?.MakeBeatmapLevel(gameplaySetupData.beatmapKey,
+					var beatmap = beatmapTask.Status == TaskStatus.RanToCompletion ? beatmapTask.Result : null;
+					BeatmapLevel? beatmapLevel = beatmap?.MakeBeatmapLevel(gameplaySetupData.beatmapKey,
 						_mpBeatmapLevelProvider.MakeBeatSaverPreviewMediaData(levelHash!));
 					if (beatmapLevel == null)
 						beatmapLevel = new NoInfoBeatmapLevel(levelHash!).MakeBeatmapLevel(gameplaySetupData.beatmapKey,
@@ -67,7 +69,7 @@ namespace MultiplayerCore.Patches
 						__instance.HandleMultiplayerLevelDidFinish,
 						__instance.HandleMultiplayerLevelDidDisconnect
 					);
-				});
+				}, CancellationToken.None, TaskContinuationOptions.None, IPA.Utilities.Async.UnityMainThreadTaskScheduler.Factory.Scheduler!);
 				return false;
 			}
 			Plugin.Logger.Debug("LevelData present running orig");
