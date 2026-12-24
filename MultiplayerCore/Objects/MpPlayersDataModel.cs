@@ -169,6 +169,11 @@ namespace MultiplayerCore.Objects
             _lastPlayerBeatmapPackets[playerId] = packet;
         }
 
+        internal IEnumerable<MpBeatmapPacket> PacketsFor(string hash) =>
+            _lastPlayerBeatmapPackets.Where(pair => _playersData.ContainsKey(pair.Key) &&
+                string.Equals(pair.Value.levelHash, hash, StringComparison.OrdinalIgnoreCase))
+                .Select(pair => pair.Value);
+
         public MpBeatmapPacket? FindLevelPacket(string levelHash)
             => FindLevelPacket(levelHash, null);
 

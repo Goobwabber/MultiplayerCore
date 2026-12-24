@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using BeatSaverSharp;
 using SongCore.Data;
+using MultiplayerCore.Beatmaps.Packets;
 using Zenject;
 using IPALogger = IPA.Logging.Logger;
 
@@ -110,8 +111,9 @@ namespace MultiplayerCore.Objects
             if (LocalPlayability(levelId) is bool playable)
                 return playable ? EntitlementsStatus.Ok : EntitlementsStatus.NotOwned;
 
+            var packets = Menu?.Players?.PacketsFor(hash);
             var version = remote?.Versions.FirstOrDefault(v => string.Equals(v.Hash, hash, StringComparison.OrdinalIgnoreCase));
-            return version is not null && CanPlayRemote(version.Difficulties, Menu?.ChartFor(levelId), SongCore.Collections.capabilities)
+            return version is not null && CanPlayRemote(version.Difficulties, Menu?.ChartFor(levelId), SongCore.Collections.capabilities, packets)
                 ? EntitlementsStatus.NotDownloaded : EntitlementsStatus.NotOwned;
         }
 
@@ -124,13 +126,27 @@ namespace MultiplayerCore.Objects
                      chart._beatmapCharacteristicName == key.Value.beatmapCharacteristic.characteristicNameLocalizationKey))) &&
                 chart.additionalDifficultyData?._requirements?.All(r => string.IsNullOrEmpty(r) || capabilities.Contains(r)) != false);
 
-        // BeatSaver cannot distinguish Chroma requirements from suggestions.
-        private static bool CanPlayRemote(IEnumerable<RemoteChart> charts, BeatmapKey? key, IEnumerable<string> capabilities) =>
+        // A forwarded preview may contain only one difficulty. Combine matching
+        // packets without treating optional BeatSaver features as requirements.
+        private static IEnumerable<string> RemoteRequirements(RemoteChart chart, IEnumerable<MpBeatmapPacket>? packets)
+        {
+            if (chart.MappingExtensions) yield return "Mapping Extensions";
+            if (chart.NoodleExtensions) yield return "Noodle Extensions";
+            if (packets == null || !Enum.TryParse<BeatmapDifficulty>(chart.Difficulty.ToString(), out var difficulty))
+                yield break;
+            var style = chart.Characteristic.ToString().TrimStart('_');
+            foreach (var packet in packets)
+                if (packet.characteristicName == style && packet.requirements.TryGetValue(difficulty, out var names))
+                    foreach (var name in names)
+                        if (!string.IsNullOrEmpty(name)) yield return name;
+        }
+
+        private static bool CanPlayRemote(IEnumerable<RemoteChart> charts, BeatmapKey? key,
+            IEnumerable<string> capabilities, IEnumerable<MpBeatmapPacket>? packets) =>
             charts.Any(chart => (key == null ||
                 (chart.Difficulty.ToString() == key.Value.difficulty.ToString() &&
                  chart.Characteristic.ToString().TrimStart('_') == key.Value.beatmapCharacteristic.serializedName)) &&
-                (!chart.MappingExtensions || capabilities.Contains("Mapping Extensions")) &&
-                (!chart.NoodleExtensions || capabilities.Contains("Noodle Extensions")));
+                RemoteRequirements(chart, packets).All(capabilities.Contains));
 
         /// <summary>
         /// Gets a remote user's entitlement for a level.

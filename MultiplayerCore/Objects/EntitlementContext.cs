@@ -37,14 +37,17 @@ namespace MultiplayerCore.Objects
         private readonly MpEntitlementChecker _checker;
         private readonly MpLevelLoader _loader;
         private readonly ILobbyGameStateController _lobby;
+        internal readonly MpPlayersDataModel? Players;
 
         private readonly EntitlementRefresh _refresh = new();
 
-        public EntitlementContext(NetworkPlayerEntitlementChecker checker, MpLevelLoader loader, ILobbyGameStateController lobby)
+        public EntitlementContext(NetworkPlayerEntitlementChecker checker, MpLevelLoader loader, ILobbyGameStateController lobby,
+            ILobbyPlayersDataModel players)
         {
             _checker = (MpEntitlementChecker)checker;
             _loader = loader;
             _lobby = lobby;
+            Players = players as MpPlayersDataModel;
         }
 
         public void Initialize()
