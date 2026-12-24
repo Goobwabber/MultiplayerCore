@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -39,7 +39,7 @@ namespace MultiplayerCore.Patches
 			if (gameplaySetupData != null && beatmapLevelData == null && !string.IsNullOrWhiteSpace(levelHash))
 			{
 				Plugin.Logger.Info($"No LevelData for custom level {levelHash} running patch for spectator");
-				var packet = _playersDataModel.FindLevelPacket(levelHash!, gameplaySetupData.beatmapKey.beatmapCharacteristic.serializedName);
+				var packet = _playersDataModel.FindLevelPacket(levelHash!, gameplaySetupData.beatmapKey.characteristic.SerializedName());
 				Task<MpBeatmap?>? levelTask = null;
 				if (packet != null)
 				{
@@ -62,9 +62,9 @@ namespace MultiplayerCore.Patches
 						beatmapLevel = new NoInfoBeatmapLevel(levelHash!).MakeBeatmapLevel(gameplaySetupData.beatmapKey,
 							_mpBeatmapLevelProvider.MakeBeatSaverPreviewMediaData(levelHash!));
 
-					__instance._menuTransitionsHelper.StartMultiplayerLevel("Multiplayer", gameplaySetupData.beatmapKey, beatmapLevel, beatmapLevelData,
+					__instance._menuTransitionsHelper.StartMultiplayerLevel(GameMode.Multiplayer, gameplaySetupData.beatmapKey, beatmapLevel, beatmapLevelData,
 						__instance._playerDataModel.playerData.colorSchemesSettings.GetOverrideColorScheme(), gameplaySetupData.gameplayModifiers,
-						__instance._playerDataModel.playerData.playerSpecificSettings, null, Localization.Get("BUTTON_MENU"), false,
+						__instance._playerDataModel.playerData.playerSpecificSettings, __instance._environmentsListModel, null, Localization.Get("BUTTON_MENU"), false,
 						beforeSceneSwitchCallback,
 						__instance.HandleMultiplayerLevelDidFinish,
 						__instance.HandleMultiplayerLevelDidDisconnect
@@ -86,15 +86,15 @@ namespace MultiplayerCore.Patches
 			{
 				IPA.Utilities.Async.UnityMainThreadTaskScheduler.Factory.StartNew<Task>(async () =>
 				{
-					var packet = NoLevelSpectatorPatch._playersDataModel?.FindLevelPacket(hash!, beatmapKey.beatmapCharacteristic.serializedName);
+					var packet = NoLevelSpectatorPatch._playersDataModel?.FindLevelPacket(hash!, beatmapKey.characteristic.SerializedName());
 					BeatmapLevel? beatmapLevel = packet != null ? NoLevelSpectatorPatch._mpBeatmapLevelProvider.GetBeatmapFromPacket(packet)?
 						.MakeBeatmapLevel(beatmapKey, NoLevelSpectatorPatch._mpBeatmapLevelProvider.MakeBeatSaverPreviewMediaData(hash!)) : null;
 					if (beatmapLevel == null) beatmapLevel = (await NoLevelSpectatorPatch._mpBeatmapLevelProvider.GetBeatmap(hash!))?
 						.MakeBeatmapLevel(beatmapKey, NoLevelSpectatorPatch._mpBeatmapLevelProvider.MakeBeatSaverPreviewMediaData(hash!));
 					if (beatmapLevel == null)
 						beatmapLevel = new NoInfoBeatmapLevel(hash!).MakeBeatmapLevel(beatmapKey, NoLevelSpectatorPatch._mpBeatmapLevelProvider.MakeBeatSaverPreviewMediaData(hash!));
-					Plugin.Logger.Trace($"Calling Setup with level type: {beatmapLevel.GetType().Name}, beatmapCharacteristic type: {beatmapKey.beatmapCharacteristic.GetType().Name}, difficulty type: {beatmapKey.difficulty.GetType().Name} ");
-					__instance._levelBar.Setup(beatmapLevel, beatmapKey.difficulty, beatmapKey.beatmapCharacteristic);
+					Plugin.Logger.Trace($"Calling Setup with level type: {beatmapLevel.GetType().Name}, beatmapCharacteristic type: {beatmapKey.characteristic.GetType().Name}, difficulty type: {beatmapKey.difficulty.GetType().Name} ");
+					__instance._levelBar.Setup(beatmapLevel, beatmapKey.difficulty, beatmapKey.characteristic);
 				});
 			}
 		}

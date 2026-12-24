@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Reflection;
 using HarmonyLib;
 
 namespace MultiplayerCore.Patches
@@ -7,22 +5,23 @@ namespace MultiplayerCore.Patches
     [HarmonyPatch]
     internal static class FreshSessionStatePatch
     {
-        private static IEnumerable<MethodBase> TargetMethods()
-        {
-            var controller = typeof(MultiplayerLobbyConnectionController);
-            yield return AccessTools.Method(controller, nameof(MultiplayerLobbyConnectionController.CreateParty));
-            yield return AccessTools.Method(controller, nameof(MultiplayerLobbyConnectionController.ConnectToParty));
-            yield return AccessTools.Method(controller, nameof(MultiplayerLobbyConnectionController.CreateOrConnectToDestinationParty));
-            yield return AccessTools.Method(controller, nameof(MultiplayerLobbyConnectionController.ConnectToServer));
-            yield return AccessTools.Method(controller, nameof(MultiplayerLobbyConnectionController.ConnectToMatchmaking));
-        }
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MultiplayerLobbyConnectionController), nameof(MultiplayerLobbyConnectionController.TryCreatePartyConnection))]
+        private static void BeforePartyConnection(IBeatSaberMultiplayerSessionManager ____multiplayerSessionManager)
+            => ResetRoundState(____multiplayerSessionManager);
 
-        // StartSession can reuse the existing manager without initializing a new session.
-        private static void Prefix(IMultiplayerSessionManager ____multiplayerSessionManager)
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MultiplayerLobbyConnectionController), nameof(MultiplayerLobbyConnectionController.ConnectToServer))]
+        private static void BeforeDirectConnection(IBeatSaberMultiplayerSessionManager ____multiplayerSessionManager)
+            => ResetRoundState(____multiplayerSessionManager);
+
+        private static void ResetRoundState(IBeatSaberMultiplayerSessionManager session)
         {
-            ____multiplayerSessionManager.SetLocalPlayerState("finished_level", false);
-            ____multiplayerSessionManager.SetLocalPlayerState("was_active_at_level_start", false);
-            ____multiplayerSessionManager.SetLocalPlayerState("is_active", false);
+            // Joining another room can reuse the manager and skip session initialization.
+            // Clear the previous result before the first identity advertises it to new peers.
+            session.SetLocalPlayerState("finished_level", false);
+            session.SetLocalPlayerState("was_active_at_level_start", false);
+            session.SetLocalPlayerState("is_active", false);
         }
     }
 }

@@ -15,14 +15,14 @@ namespace MultiplayerCore.Objects
 
         public ILevelGameplaySetupData? CurrentLoadingData => _gameplaySetupData;
 
-        internal readonly IMultiplayerSessionManager _sessionManager;
+        internal readonly IBeatSaberMultiplayerSessionManager _sessionManager;
 		internal readonly MpLevelDownloader _levelDownloader;
 		internal readonly MpEntitlementChecker _entitlementChecker;
 		internal readonly IMenuRpcManager _rpcManager;
 		internal readonly SiraLog _logger;
 
         internal MpLevelLoader(
-            IMultiplayerSessionManager sessionManager,
+            IBeatSaberMultiplayerSessionManager sessionManager,
             MpLevelDownloader levelDownloader,
             NetworkPlayerEntitlementChecker entitlementChecker,
             IMenuRpcManager rpcManager,
@@ -61,7 +61,7 @@ namespace MultiplayerCore.Objects
                 SongCore.Collections.GetCustomLevelSongDifficultyData(key)?.additionalDifficultyData?._requirements;
             ReportLoadStatus(_rpcManager, key, ref _beatmapLevelData, required, SongCore.Collections.capabilities);
             if (_beatmapLevelData == null)
-                _logger.Warn($"Cannot play {key.levelId} ({key.beatmapCharacteristic.serializedName}, {key.difficulty})");
+                _logger.Warn($"Cannot play {key.levelId} ({key.characteristic}, {key.difficulty})");
         }
 
         private static void ReportLoadStatus(IMenuRpcManager rpc, BeatmapKey key, ref IBeatmapLevelData? data,
@@ -86,7 +86,7 @@ namespace MultiplayerCore.Objects
             // Download from BeatSaver
             var success = await _levelDownloader.TryDownloadLevel(levelId, cancellationToken, this);
             if (!success)
-                return LoadBeatmapLevelDataResult.Error;
+                return LoadBeatmapLevelDataResult.BeatmapLevelDataNotFound;
 
             // Reload custom level set
             _logger.Debug("Reloading custom level collection...");
@@ -97,7 +97,7 @@ namespace MultiplayerCore.Objects
             
 			// Load level data
 			var method = AccessTools.Method(_beatmapLevelsModel.GetType(), nameof(_beatmapLevelsModel.LoadBeatmapLevelDataAsync));
-			LoadBeatmapLevelDataResult loadResult = LoadBeatmapLevelDataResult.Error;
+			LoadBeatmapLevelDataResult loadResult = LoadBeatmapLevelDataResult.BeatmapLevelDataNotFound;
 			if (method != null)
 			{
 				if (method.GetParameters().Length > 2)

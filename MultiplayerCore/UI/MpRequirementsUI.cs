@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -134,7 +134,7 @@ namespace MultiplayerCore.UI
             if (_playersDataModel is MpPlayersDataModel mpPlayersDataModel)
             {
                 var levelHash = Utilities.HashForLevelID(levelId);
-                var packet = levelHash == null ? null : mpPlayersDataModel.FindLevelPacket(levelHash, key.beatmapCharacteristic.serializedName);
+                var packet = levelHash == null ? null : mpPlayersDataModel.FindLevelPacket(levelHash, key.characteristic.SerializedName());
                 if (packet != null) // we have a packet to set info from
                 {
                     SetRequirementsFromPacket(packet, key.difficulty);
