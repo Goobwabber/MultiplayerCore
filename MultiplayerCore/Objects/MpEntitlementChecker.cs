@@ -19,14 +19,14 @@ namespace MultiplayerCore.Objects
         private ConcurrentDictionary<string, ConcurrentDictionary<string, EntitlementsStatus>> _entitlementsDictionary = new();
         private ConcurrentDictionary<string, ConcurrentDictionary<string, TaskCompletionSource<EntitlementsStatus>>> _tcsDictionary = new();
 
-        private IMultiplayerSessionManager _sessionManager = null!;
+        private IBeatSaberMultiplayerSessionManager _sessionManager = null!;
         internal EntitlementContext? Menu { get; set; }
         private BeatSaver _beatsaver = null!;
         private IPALogger _logger = null!;
 
         [Inject]
         internal void Inject(
-            IMultiplayerSessionManager sessionManager)
+            IBeatSaberMultiplayerSessionManager sessionManager)
         {
             _sessionManager = sessionManager;
             _beatsaver = Plugin._beatsaver;
@@ -120,15 +120,15 @@ namespace MultiplayerCore.Objects
         private static bool CanPlayLocal(SongData.DifficultyData[]? charts, BeatmapKey? key, IEnumerable<string> capabilities) =>
             charts == null || charts.Length == 0 || charts.Any(chart =>
                 (key == null || (chart._difficulty == key.Value.difficulty &&
-                    (chart._beatmapCharacteristicName == key.Value.beatmapCharacteristic.serializedName ||
-                     chart._beatmapCharacteristicName == key.Value.beatmapCharacteristic.characteristicNameLocalizationKey))) &&
+                    (chart._beatmapCharacteristicName == key.Value.characteristic.SerializedName() ||
+                     chart._beatmapCharacteristicName == key.Value.characteristic.NameLocalizationKey()))) &&
                 chart.additionalDifficultyData?._requirements?.All(r => string.IsNullOrEmpty(r) || capabilities.Contains(r)) != false);
 
         // BeatSaver cannot distinguish Chroma requirements from suggestions.
         private static bool CanPlayRemote(IEnumerable<RemoteChart> charts, BeatmapKey? key, IEnumerable<string> capabilities) =>
             charts.Any(chart => (key == null ||
                 (chart.Difficulty.ToString() == key.Value.difficulty.ToString() &&
-                 chart.Characteristic.ToString().TrimStart('_') == key.Value.beatmapCharacteristic.serializedName)) &&
+                 chart.Characteristic.ToString().TrimStart('_') == key.Value.characteristic.SerializedName())) &&
                 (!chart.MappingExtensions || capabilities.Contains("Mapping Extensions")) &&
                 (!chart.NoodleExtensions || capabilities.Contains("Noodle Extensions")));
 

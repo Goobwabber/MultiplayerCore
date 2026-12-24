@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -57,7 +57,7 @@ namespace MultiplayerCore.Patches
         {
             _iteration++;
             ____introPlayableDirector = _originalDirector!;
-            IEnumerable<IConnectedPlayer> players = ____multiplayerPlayersManager.allActiveAtGameStartPlayers.Where(p => !p.isMe);
+            IEnumerable<IBeatSaberConnectedPlayer> players = ____multiplayerPlayersManager.allActiveAtGameStartPlayers.Where(p => !p.isMe);
             if (_iteration < ((players.Count() + RemotesPerTimeline - 1) / RemotesPerTimeline))
                 __instance.PlayIntroAnimation(maxDesiredIntroAnimationDuration, onCompleted);
             else
@@ -104,9 +104,9 @@ namespace MultiplayerCore.Patches
             return codes.AsEnumerable();
         }
 
-        private static IReadOnlyList<IConnectedPlayer> GetActivePlayersAttacher(MultiplayerPlayersManager contract)
+        private static IReadOnlyList<IBeatSaberConnectedPlayer> GetActivePlayersAttacher(MultiplayerPlayersManager contract)
         {
-            IEnumerable<IConnectedPlayer> players = contract.allActiveAtGameStartPlayers.Where(p => !p.isMe);
+            IEnumerable<IBeatSaberConnectedPlayer> players = contract.allActiveAtGameStartPlayers.Where(p => !p.isMe);
             players = players.Skip(_iteration * RemotesPerTimeline).Take(RemotesPerTimeline);
             if (_iteration == 0 && contract.allActiveAtGameStartPlayers.Any(p => p.isMe))
                 players = players.Append(contract.allActiveAtGameStartPlayers.First(p => p.isMe));

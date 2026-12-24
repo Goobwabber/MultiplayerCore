@@ -9,10 +9,10 @@ namespace MultiplayerCore.NodePoseSyncState
     internal class MpNodePoseSyncStateManager : IInitializable, IDisposable, IAffinity
     {
         private readonly MpPacketSerializer _packetSerializer;
-        private readonly IMultiplayerSessionManager _session;
+        private readonly IBeatSaberMultiplayerSessionManager _session;
         private readonly LocalSyncIntervals _intervals = new();
 
-        MpNodePoseSyncStateManager(MpPacketSerializer packetSerializer, IMultiplayerSessionManager session)
+        MpNodePoseSyncStateManager(MpPacketSerializer packetSerializer, IBeatSaberMultiplayerSessionManager session)
         {
             _packetSerializer = packetSerializer;
             _session = session;

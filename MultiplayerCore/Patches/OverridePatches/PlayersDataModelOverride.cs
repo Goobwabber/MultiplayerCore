@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using MultiplayerCore.Objects;
 using System;
 using System.Collections.Generic;
@@ -18,7 +18,7 @@ namespace MultiplayerCore.Patches.OverridePatches
 		{
 			var canonical = CanonicalLevelId(beatmapKey.levelId);
 			if (canonical != null)
-				beatmapKey = new BeatmapKey(canonical, beatmapKey.beatmapCharacteristic, beatmapKey.difficulty);
+				beatmapKey = new BeatmapKey(canonical, beatmapKey.gameplayType, beatmapKey.characteristic, beatmapKey.difficulty);
 
 			Plugin.Logger.Debug("Called LobbyPlayersDataModel.SetLocalPlayerBeatmapLevel Override Patch");
 			((MpPlayersDataModel)__instance).SetLocalPlayerBeatmapLevel_override(beatmapKey);
