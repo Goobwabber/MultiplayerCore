@@ -84,10 +84,9 @@ namespace MultiplayerCore.Patches
 	        {
 		        case 50:
 		        {
-					//__result = "CONNECTION_FAILED_VERSION_MISMATCH"; // Would show an "Update the game message"
 					__result =
-						$"Game Version Unknown\n" +
-						$"Your game version was not within any version ranges known by the server";
+						"Game Version Unknown\n" +
+						"Your Beat Saber version is missing, invalid, or unsupported by this server.";
 					return false;
 				}
 		        case 51:
